@@ -1,10 +1,26 @@
 import math
+from dataclasses import dataclass
+
 import pyray as rl
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.common.filter_simple import FirstOrderFilter
+
+
+@dataclass
+class ColorPalette:
+  top_dot_color: rl.Color
+  bottom_dot_color: rl.Color
+
+
+class ConfidenceBallColorPalettes:
+  GREEN = ColorPalette(top_dot_color=rl.Color(0, 255, 204, 255), bottom_dot_color=rl.Color(0, 255, 38, 255))
+  ORANGE = ColorPalette(top_dot_color=rl.Color(255, 200, 0, 255), bottom_dot_color=rl.Color(255, 115, 0, 255))
+  RED = ColorPalette(top_dot_color=rl.Color(255, 0, 21, 255), bottom_dot_color=rl.Color(255, 0, 89, 255))
+  GRAY = ColorPalette(top_dot_color=rl.Color(255, 255, 255, 255), bottom_dot_color=rl.Color(82, 82, 82, 255))
+  DARK_GRAY = ColorPalette(top_dot_color=rl.Color(50, 50, 50, 255), bottom_dot_color=rl.Color(13, 13, 13, 255))
 
 
 def draw_circle_gradient(center_x: float, center_y: float, radius: int,
@@ -53,26 +69,24 @@ class ConfidenceBall(Widget):
     dot_height = (1 - self._confidence_filter.x) * (content_rect.height - 2 * status_dot_radius) + status_dot_radius
     dot_height = self._rect.y + dot_height
 
-    # confidence zones
-    if ui_state.status == UIStatus.ENGAGED or self._demo:
-      if self._confidence_filter.x > 0.5:
-        top_dot_color = rl.Color(0, 255, 204, 255)
-        bottom_dot_color = rl.Color(0, 255, 38, 255)
-      elif self._confidence_filter.x > 0.2:
-        top_dot_color = rl.Color(255, 200, 0, 255)
-        bottom_dot_color = rl.Color(255, 115, 0, 255)
-      else:
-        top_dot_color = rl.Color(255, 0, 21, 255)
-        bottom_dot_color = rl.Color(255, 0, 89, 255)
-
-    elif ui_state.status == UIStatus.OVERRIDE:
-      top_dot_color = rl.Color(255, 255, 255, 255)
-      bottom_dot_color = rl.Color(82, 82, 82, 255)
-
-    else:
-      top_dot_color = rl.Color(50, 50, 50, 255)
-      bottom_dot_color = rl.Color(13, 13, 13, 255)
+    palette = self._get_color_palette()
 
     draw_circle_gradient(content_rect.x + content_rect.width - status_dot_radius,
                          dot_height, status_dot_radius,
-                         top_dot_color, bottom_dot_color)
+                         palette.top_dot_color, palette.bottom_dot_color)
+
+  def _get_color_palette(self) -> ColorPalette:
+    # confidence zones
+    if ui_state.status == UIStatus.ENGAGED or self._demo:
+      if self._confidence_filter.x > 0.5:
+        return ConfidenceBallColorPalettes.GREEN
+      elif self._confidence_filter.x > 0.2:
+        return ConfidenceBallColorPalettes.ORANGE
+      else:
+        return ConfidenceBallColorPalettes.RED
+
+    elif ui_state.status == UIStatus.OVERRIDE:
+      return ConfidenceBallColorPalettes.GRAY
+
+    else:
+      return ConfidenceBallColorPalettes.DARK_GRAY
